@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Spot the Stationary Gingerbread Man</title>
+  <style>
+    :root {
+      --bg-gradient: radial-gradient(circle at top, #3b2314 0%, #1c0f08 100%);
+      --panel-bg: rgba(45, 24, 14, 0.9);
+      --border-color: #d97706;
+      --cell-bg: rgba(255, 248, 235, 0.12);
+      --cell-border: rgba(251, 191, 36, 0.25);
+      --cell-hover: rgba(251, 191, 36, 0.28);
+      --accent: #f59e0b;
+      --accent-hover: #fbbf24;
+      --text-main: #fef3c7;
+      --text-muted: #fcd34d;
+      --label-color: #fbbf24;
+      --shadow-glow: 0 12px 35px rgba(0, 0, 0, 0.6);
+    }
+
+    body.theme-candy {
+      --bg-gradient: radial-gradient(circle at top, #7f1d1d 0%, #3b0712 100%);
+      --panel-bg: rgba(88, 16, 28, 0.92);
+      --border-color: #f43f5e;
+      --cell-bg: rgba(255, 255, 255, 0.14);
+      --cell-border: rgba(254, 205, 211, 0.3);
+      --cell-hover: rgba(244, 63, 94, 0.35);
+      --accent: #e11d48;
+      --accent-hover: #fb7185;
+      --text-main: #fff1f2;
+      --text-muted: #fda4af;
+      --label-color: #fecdd3;
+    }
+
+    body.theme-midnight {
+      --bg-gradient: radial-gradient(circle at top, #0f172a 0%, #020617 100%);
+      --panel-bg: rgba(15, 23, 42, 0.92);
+      --border-color: #38bdf8;
+      --cell-bg: rgba(56, 189, 248, 0.1);
+      --cell-border: rgba(125, 211, 252, 0.25);
+      --cell-hover: rgba(56, 189, 248, 0.28);
+      --accent: #0284c7;
+      --accent-hover: #38bdf8;
+      --text-main: #f0f9ff;
+      --text-muted: #7dd3fc;
+      --label-color: #bae6fd;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-gradient);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      overflow-x: hidden;
+      transition: background 0.4s ease;
+    }
+
+    #snowCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app-container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 680px;
+      background: var(--panel-bg);
+      border: 2px solid var(--border-color);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: var(--shadow-glow);
+      backdrop-filter: blur(8px);
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: clamp(1.2rem, 3.5vw, 1.65rem);
+      letter-spacing: 0.4px;
+      color: var(--text-main);
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    select, button {
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      background: rgba(0, 0, 0, 0.35);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.2s ease;
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+      padding: 8px 18px;
+      font-size: 0.92rem;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .stat-box {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--cell-border);
+      border-radius: 10px;
+      padding: 6px 8px;
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+    }
+
+    .stat-value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .penalty-flash {
+      color: #f87171 !important;
+      animation: shake 0.3s ease;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+
+    .board-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-width: 560px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 26px repeat(10, 1fr);
+      grid-template-rows: 26px repeat(10, 1fr);
+      gap: 3px;
+      padding: 6px;
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 14px;
+      border: 2px solid var(--border-color);
+    }
+
+    .grid-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--label-color);
+    }
+
+    .cell {
+      position: relative;
+      background: var(--cell-bg);
+      border: 1px solid var(--cell-border);
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.15s ease, opacity 0.3s ease;
+      overflow: visible;
+    }
+
+    .cell:hover {
+      background: var(--cell-hover);
+    }
+
+    .cell.dimmed {
+      opacity: 0.22;
+      pointer-events: none;
+    }
+
+    .cell.wrong-click {
+      background: rgba(239, 68, 68, 0.5) !important;
+      border-color: #ef4444;
+    }
+
+    .cell.winner-cell {
+      background: rgba(34, 197, 94, 0.55) !important;
+      border-color: #4ade80;
+      box-shadow: 0 0 18px #4ade80;
+      z-index: 20;
+    }
+
+    .gingerbread-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .gingerbread {
+      position: absolute;
+      width: 82%;
+      height: 82%;
+      left: 9%;
+      top: 9%;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), left 0.22s ease, top 0.22s ease;
+      will-change: transform, left, top;
+    }
+
+    .gingerbread svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      animation: idleBreathe 1.4s ease-in-out infinite alternate;
+    }
+
+    .gingerbread.jumping {
+      z-index: 15;
+    }
+
+    .gingerbread.jumping svg {
+      animation: hopArc 0.26s ease-out;
+    }
+
+    @keyframes idleBreathe {
+      0% { transform: scaleY(1) translateY(0); }
+      100% { transform: scaleY(0.95) translateY(1.5px); }
+    }
+
+    @keyframes hopArc {
+      0% { transform: scale(1) translateY(0); }
+      50% { transform: scale(1.22) translateY(-12px); }
+      100% { transform: scale(1) translateY(0); }
+    }
+
+    .eye {
+      transform-origin: center;
+      animation: blink 4.2s infinite;
+    }
+
+    @keyframes blink {
+      0%, 94%, 100% { transform: scaleY(1); }
+      97% { transform: scaleY(0.1); }
+    }
+
+    .status-banner {
+      margin-top: 12px;
+      text-align: center;
+      min-height: 24px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body class="theme-bakery">
+  <canvas id="snowCanvas"></canvas>
+
+  <div class="app-container">
+    <header>
+      <h1>Spot the Stationary Gingerbread Man</h1>
+      <p class="subtitle">99 jump around the 10×10 grid—1 stays in its cell. Find it fast!</p>
+    </header>
+
+    <div class="controls-bar">
+      <button id="startBtn" class="primary">Start Round</button>
+
+      <select id="difficultySelect" aria-label="Difficulty">
+        <option value="easy">Easy</option>
+        <option value="medium" selected>Medium</option>
+        <option value="hard">Hard</option>
+      </select>
+
+      <select id="themeSelect" aria-label="Grid Theme">
+        <option value="bakery" selected>Bakery Kitchen</option>
+        <option value="candy">Candy Cane Factory</option>
+        <option value="midnight">Midnight Sleigh Roof</option>
+      </select>
+
+      <button id="hintBtn" disabled>Hint (+5s)</button>
+      <button id="musicBtn">Music: Off</button>
+      <button id="sfxBtn">SFX: On</button>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-box">
+        <div class="stat-label">Time</div>
+        <div class="stat-value" id="timerDisplay">0.00s</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Best (<span id="bestModeLabel">Medium</span>)</div>
+        <div class="stat-value" id="bestDisplay">--</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Status</div>
+        <div class="stat-value" id="stateDisplay">Ready</div>
+      </div>
+    </div>
+
+    <div class="board-wrapper" id="boardWrapper">
+      <div class="gingerbread-layer" id="gingerbreadLayer"></div>
+    </div>
+
+    <div class="status-banner" id="statusBanner">
+      Press <strong>Start Round</strong> when you are ready!
+    </div>
+  </div>
+
+  <script>
+    const COLS = ['A','B','C','D','E','F','G','H','I','J'];
+    const ROWS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    const TOTAL_CELLS = 100;
+
+    const DIFFICULTY_CONFIG = {
+      easy:   { tickMs: 320, batchSize: 16, restMin: 700, restMax: 1600, penalty: 2 },
+      medium: { tickMs: 210, batchSize: 22, restMin: 450, restMax: 1200, penalty: 3 },
+      hard:   { tickMs: 140, batchSize: 28, restMin: 250, restMax: 850,  penalty: 4 }
+    };
+
+    const OUTFIT_COLORS = [
+      { icing: '#ffffff', buttons: '#ef4444', bow: '#22c55e' },
+      { icing: '#fef08a', buttons: '#3b82f6', bow: '#ef4444' },
+      { icing: '#fbcfe8', buttons: '#10b981', bow: '#f59e0b' },
+      { icing: '#bae6fd', buttons: '#f43f5e', bow: '#a855f7' }
+    ];
+
+    let gameState = 'idle';
+    let stationaryId = -1;
+    let startTime = 0;
+    let penaltyTime = 0;
+    let timerRaf = null;
+    let jumpInterval = null;
+    let hintUsed = false;
+
+    let sfxEnabled = true;
+    let musicEnabled = false;
+    let audioCtx = null;
+    let musicTimer = null;
+
+    const cells = [];
+    const men = [];
+
+    const boardWrapper = document.getElementById('boardWrapper');
+    const gingerbreadLayer = document.getElementById('gingerbreadLayer');
+    const startBtn = document.getElementById('startBtn');
+    const difficultySelect = document.getElementById('difficultySelect');
+    const themeSelect = document.getElementById('themeSelect');
+    const hintBtn = document.getElementById('hintBtn');
+    const musicBtn = document.getElementById('musicBtn');
+    const sfxBtn = document.getElementById('sfxBtn');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const bestDisplay = document.getElementById('bestDisplay');
+    const bestModeLabel = document.getElementById('bestModeLabel');
+    const stateDisplay = document.getElementById('stateDisplay');
+    const statusBanner = document.getElementById('statusBanner');
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playPop() {
+      if (!sfxEnabled) return;
+      initAudio();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      const baseFreq = 320 + Math.random() * 180;
+      osc.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, audioCtx.currentTime + 0.06);
+      gain.gain.setValueAtTime(0.035, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.07);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.075);
+    }
+
+    function playWrong() {
+      if (!sfxEnabled) return;
+      initAudio();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(160, audioCtx.currentTime);
+      osc.frequency.linearRampToValueAtTime(110, audioCtx.currentTime + 0.22);
+      gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.24);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.25);
+    }
+
+    function playWin() {
+      if (!sfxEnabled) return;
+      initAudio();
+      const notes = [523.25, 659.25, 783.99, 1046.50];
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        const t = audioCtx.currentTime + idx * 0.09;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.14, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.36);
+      });
+    }
+
+    const MELODY = [
+      [329.63, 0.35], [329.63, 0.35], [329.63, 0.7],
+      [329.63, 0.35], [329.63, 0.35], [329.63, 0.7],
+      [329.63, 0.35], [392.00, 0.35], [261.63, 0.5], [293.66, 0.25], [329.63, 1.1],
+      [349.23, 0.35], [349.23, 0.35], [349.23, 0.5], [349.23, 0.25],
+      [349.23, 0.35], [329.63, 0.35], [329.63, 0.35], [329.63, 0.35],
+      [329.63, 0.35], [293.66, 0.35], [293.66, 0.35], [329.63, 0.35], [293.66, 0.7], [392.00, 0.7]
+    ];
+    let melodyStep = 0;
+
+    function startMusic() {
+      stopMusic();
+      if (!musicEnabled) return;
+      initAudio();
+      function playNextNote() {
+        if (!musicEnabled) return;
+        const [freq, dur] = MELODY[melodyStep % MELODY.length];
+        melodyStep++;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0008, audioCtx.currentTime + dur * 0.95);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+        musicTimer = setTimeout(playNextNote, dur * 1000);
+      }
+      playNextNote();
+    }
+
+    function stopMusic() {
+      if (musicTimer) {
+        clearTimeout(musicTimer);
+        musicTimer = null;
+      }
+    }
+
+    function createGingerbreadSVG(outfit) {
+      return `<svg viewBox="0 0 100 100">
+        <circle cx="50" cy="24" r="17" fill="#b45309" stroke="#78350f" stroke-width="3"/>
+        <path d="M22 44 C14 44 12 54 20 56 L34 58 L30 86 C29 93 39 95 42 88 L50 72 L58 88 C61 95 71 93 70 86 L66 58 L80 56 C88 54 86 44 78 44 L62 42 L38 42 Z" fill="#b45309" stroke="#78350f" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M20 47 Q24 51 20 55 M80 47 Q76 51 80 55 M31 80 Q36 77 41 81 M59 81 Q64 77 69 80" stroke="${outfit.icing}" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <circle class="eye" cx="44" cy="21" r="2.6" fill="#1c1917"/>
+        <circle class="eye" cx="56" cy="21" r="2.6" fill="#1c1917"/>
+        <path d="M43 29 Q50 35 57 29" stroke="${outfit.icing}" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+        <polygon points="50,41 42,37 42,45" fill="${outfit.bow}"/>
+        <polygon points="50,41 58,37 58,45" fill="${outfit.bow}"/>
+        <circle cx="50" cy="41" r="2.2" fill="#fef08a"/>
+        <circle cx="50" cy="52" r="3.4" fill="${outfit.buttons}"/>
+        <circle cx="50" cy="63" r="3.4" fill="${outfit.buttons}"/>
+      </svg>`;
+    }
+
+    function buildGrid() {
+      const corner = document.createElement('div');
+      corner.className = 'grid-label';
+      boardWrapper.insertBefore(corner, gingerbreadLayer);
+
+      COLS.forEach(col => {
+        const lbl = document.createElement('div');
+        lbl.className = 'grid-label';
+        lbl.textContent = col;
+        boardWrapper.insertBefore(lbl, gingerbreadLayer);
+      });
+
+      for (let r = 0; r < 10; r++) {
+        const rowLbl = document.createElement('div');
+        rowLbl.className = 'grid-label';
+        rowLbl.textContent = ROWS[r];
+        boardWrapper.insertBefore(rowLbl, gingerbreadLayer);
+
+        for (let c = 0; c < 10; c++) {
+          const idx = r * 10 + c;
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          cell.dataset.index = idx;
+          cell.addEventListener('click', () => handleCellClick(idx));
+          boardWrapper.insertBefore(cell, gingerbreadLayer);
+          cells.push(cell);
+        }
+      }
+
+      for (let i = 0; i < TOTAL_CELLS; i++) {
+        const outfit = OUTFIT_COLORS[i % OUTFIT_COLORS.length];
+        const el = document.createElement('div');
+        el.className = 'gingerbread';
+        el.innerHTML = createGingerbreadSVG(outfit);
+        const svg = el.querySelector('svg');
+        svg.style.animationDelay = `${(Math.random() * 1.4).toFixed(2)}s`;
+        const eyes = el.querySelectorAll('.eye');
+        const blinkDelay = `${(Math.random() * 4).toFixed(2)}s`;
+        eyes.forEach(e => e.style.animationDelay = blinkDelay);
+
+        gingerbreadLayer.appendChild(el);
+        men.push({
+          id: i,
+          el,
+          row: Math.floor(i / 10),
+          col: i % 10,
+          nextMoveAt: 0
+        });
+      }
+
+      positionAllMen(false);
+    }
+
+    function getCellPosition(row, col) {
+      const cell = cells[row * 10 + col];
+      return {
+        left: cell.offsetLeft + cell.offsetWidth * 0.09,
+        top: cell.offsetTop + cell.offsetHeight * 0.09,
+        width: cell.offsetWidth * 0.82,
+        height: cell.offsetHeight * 0.82
+      };
+    }
+
+    function positionMan(man, animateJump) {
+      const pos = getCellPosition(man.row, man.col);
+      man.el.style.left = `${pos.left}px`;
+      man.el.style.top = `${pos.top}px`;
+      man.el.style.width = `${pos.width}px`;
+      man.el.style.height = `${pos.height}px`;
+
+      if (animateJump) {
+        man.el.classList.remove('jumping');
+        void man.el.offsetWidth;
+        man.el.classList.add('jumping');
+      }
+    }
+
+    function positionAllMen(animateJump) {
+      men.forEach(man => positionMan(man, animateJump));
+    }
+
+    window.addEventListener('resize', () => positionAllMen(false));
+
+    function resetBoardPositions() {
+      cells.forEach(c => c.classList.remove('dimmed', 'wrong-click', 'winner-cell'));
+      men.forEach((man, i) => {
+        man.row = Math.floor(i / 10);
+        man.col = i % 10;
+        man.nextMoveAt = 0;
+        man.el.classList.remove('jumping');
+      });
+      positionAllMen(false);
+    }
+
+    function startRound() {
+      clearInterval(jumpInterval);
+      cancelAnimationFrame(timerRaf);
+
+      resetBoardPositions();
+      stationaryId = Math.floor(Math.random() * TOTAL_CELLS);
+      hintUsed = false;
+      penaltyTime = 0;
+      startTime = performance.now();
+      gameState = 'playing';
+
+      const cfg = DIFFICULTY_CONFIG[difficultySelect.value];
+      const now = performance.now();
+      men.forEach(man => {
+        man.nextMoveAt = now + Math.random() * cfg.restMax;
+      });
+
+      startBtn.textContent = 'Restart';
+      hintBtn.disabled = false;
+      stateDisplay.textContent = 'Searching';
+      statusBanner.innerHTML = 'Find the <strong>1 gingerbread man</strong> that never leaves its cell!';
+
+      updateTimer();
+      jumpInterval = setInterval(stepPopcornJumps, cfg.tickMs);
+    }
+
+    function stepPopcornJumps() {
+      if (gameState !== 'playing') return;
+      const cfg = DIFFICULTY_CONFIG[difficultySelect.value];
+      const now = performance.now();
+
+      const candidates = men.filter(m => m.id !== stationaryId && now >= m.nextMoveAt);
+      if (candidates.length === 0) return;
+
+      for (let i = candidates.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+      }
+
+      const movers = candidates.slice(0, cfg.batchSize);
+      const directions = [
+        [-1, 0], [1, 0], [0, -1], [0, 1],
+        [-1, -1], [-1, 1], [1, -1], [1, 1]
+      ];
+
+      movers.forEach(man => {
+        const validDirs = directions.filter(([dr, dc]) => {
+          const nr = man.row + dr;
+          const nc = man.col + dc;
+          return nr >= 0 && nr < 10 && nc >= 0 && nc < 10;
+        });
+        const [dr, dc] = validDirs[Math.floor(Math.random() * validDirs.length)];
+        man.row += dr;
+        man.col += dc;
+        man.nextMoveAt = now + cfg.restMin + Math.random() * (cfg.restMax - cfg.restMin);
+        positionMan(man, true);
+      });
+
+      playPop();
+    }
+
+    function updateTimer() {
+      if (gameState !== 'playing') return;
+      const elapsed = (performance.now() - startTime) / 1000 + penaltyTime;
+      timerDisplay.textContent = `${elapsed.toFixed(2)}s`;
+      timerRaf = requestAnimationFrame(updateTimer);
+    }
+
+    function handleCellClick(cellIndex) {
+      if (gameState !== 'playing') return;
+
+      const targetMan = men[stationaryId];
+      const targetCellIndex = targetMan.row * 10 + targetMan.col;
+
+      if (cellIndex === targetCellIndex) {
+        gameState = 'won';
+        clearInterval(jumpInterval);
+        cancelAnimationFrame(timerRaf);
+        hintBtn.disabled = true;
+
+        const finalTime = (performance.now() - startTime) / 1000 + penaltyTime;
+        timerDisplay.textContent = `${finalTime.toFixed(2)}s`;
+        stateDisplay.textContent = 'Found!';
+        cells[cellIndex].classList.add('winner-cell');
+
+        const coord = `${COLS[targetMan.col]}${ROWS[targetMan.row]}`;
+        statusBanner.innerHTML = `You found it at <strong>${coord}</strong> in <strong>${finalTime.toFixed(2)}s</strong>!`;
+        playWin();
+        saveBestTime(finalTime);
+      } else {
+        const cfg = DIFFICULTY_CONFIG[difficultySelect.value];
+        penaltyTime += cfg.penalty;
+        const cellEl = cells[cellIndex];
+        cellEl.classList.add('wrong-click');
+        setTimeout(() => cellEl.classList.remove('wrong-click'), 350);
+
+        timerDisplay.classList.remove('penalty-flash');
+        void timerDisplay.offsetWidth;
+        timerDisplay.classList.add('penalty-flash');
+
+        const clickedCoord = `${COLS[cellIndex % 10]}${ROWS[Math.floor(cellIndex / 10)]}`;
+        statusBanner.innerHTML = `Not at <strong>${clickedCoord}</strong>! <strong>+${cfg.penalty}s</strong> penalty.`;
+        playWrong();
+      }
+    }
+
+    function useHint() {
+      if (gameState !== 'playing' || hintUsed) return;
+      hintUsed = true;
+      hintBtn.disabled = true;
+      penaltyTime += 5;
+
+      const targetMan = men[stationaryId];
+      const keepTopHalf = targetMan.row < 5;
+
+      for (let r = 0; r < 10; r++) {
+        const shouldDim = keepTopHalf ? r >= 5 : r < 5;
+        if (shouldDim) {
+          for (let c = 0; c < 10; c++) {
+            cells[r * 10 + c].classList.add('dimmed');
+          }
+        }
+      }
+
+      statusBanner.innerHTML = `Hint used (<strong>+5s</strong>): Check rows <strong>${keepTopHalf ? '1–5' : '6–10'}</strong>!`;
+    }
+
+    function getBestStorageKey() {
+      return `gingerbread_best_${difficultySelect.value}`;
+    }
+
+    function loadBestTime() {
+      const modeName = difficultySelect.options[difficultySelect.selectedIndex].text;
+      bestModeLabel.textContent = modeName;
+      const saved = localStorage.getItem(getBestStorageKey());
+      bestDisplay.textContent = saved ? `${parseFloat(saved).toFixed(2)}s` : '--';
+    }
+
+    function saveBestTime(time) {
+      const key = getBestStorageKey();
+      const saved = localStorage.getItem(key);
+      if (!saved || time < parseFloat(saved)) {
+        localStorage.setItem(key, time.toFixed(2));
+        loadBestTime();
+      }
+    }
+
+    startBtn.addEventListener('click', startRound);
+    hintBtn.addEventListener('click', useHint);
+
+    difficultySelect.addEventListener('change', () => {
+      loadBestTime();
+      if (gameState === 'playing') {
+        startRound();
+      }
+    });
+
+    themeSelect.addEventListener('change', () => {
+      document.body.className = `theme-${themeSelect.value}`;
+    });
+
+    sfxBtn.addEventListener('click', () => {
+      sfxEnabled = !sfxEnabled;
+      sfxBtn.textContent = `SFX: ${sfxEnabled ? 'On' : 'Off'}`;
+    });
+
+    musicBtn.addEventListener('click', () => {
+      musicEnabled = !musicEnabled;
+      musicBtn.textContent = `Music: ${musicEnabled ? 'On' : 'Off'}`;
+      if (musicEnabled) {
+        startMusic();
+      } else {
+        stopMusic();
+      }
+    });
+
+    const snowCanvas = document.getElementById('snowCanvas');
+    const ctx = snowCanvas.getContext('2d');
+    let flakes = [];
+
+    function resizeSnow() {
+      snowCanvas.width = window.innerWidth;
+      snowCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeSnow);
+    resizeSnow();
+
+    for (let i = 0; i < 65; i++) {
+      flakes.push({
+        x: Math.random() * snowCanvas.width,
+        y: Math.random() * snowCanvas.height,
+        r: 1.5 + Math.random() * 2.5,
+        speedY: 0.5 + Math.random() * 1.2,
+        drift: (Math.random() - 0.5) * 0.5
+      });
+    }
+
+    function animateSnow() {
+      ctx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.beginPath();
+      flakes.forEach(f => {
+        ctx.moveTo(f.x, f.y);
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        f.y += f.speedY;
+        f.x += f.drift;
+        if (f.y > snowCanvas.height) {
+          f.y = -5;
+          f.x = Math.random() * snowCanvas.width;
+        }
+      });
+      ctx.fill();
+      requestAnimationFrame(animateSnow);
+    }
+
+    buildGrid();
+    loadBestTime();
+    animateSnow();
+  </script>
+</body>
+</html>
